@@ -24,31 +24,4 @@ reaproveitadas continuam referenciadas nos diários das Frentes 1 e 2.
 | 8 | Exportação para a Frente 4 | O painel precisa receber um CSV documentado, menor que 100 MB, com granularidade e unidades claras. | Configurei a exportação após as validações, em UTF-8, com vírgula, ponto decimal e sem índice. Mantive o arredondamento da Frente 2 e acrescentei a conferência de tamanho e a releitura. Documentei como contar pedidos sem repetir seus totais. | Essa configuração mantém a leitura compatível com pandas e orienta a Frente 4 sobre o uso correto dos valores por item e por pedido. | `dados/frente_3/base_analitica.csv`: 110.197 linhas, 60 colunas e 61.413.873 bytes (61,41 MB). A releitura confirmou a estrutura e a preservação dos prefixos de CEP. A integração com Streamlit ainda precisa ser validada. |
 | 9 | Dicionário da tabela final | O dicionário da Frente 2 descreve as derivadas, mas o CSV também contém colunas originais que precisam ser explicadas. | Reaproveitei as descrições das 34 derivadas e acrescentei as 26 originais. Registrei tipo, origem, descrição, unidade e tratamento, mantendo as colunas utilizadas nos cálculos. | Organizei o dicionário completo para que a Frente 4 interprete os dados sem precisar reconstruir as etapas dos notebooks anteriores. | As 60 colunas estão documentadas em `frentes/frente3/dicionario_frente3.md` e no dicionário CSV exportado. O notebook lê o dicionário Markdown, confere a cobertura das colunas e gera um manifesto com configuração, versões, hashes e auditoria. |
 
-## Pendências da minha entrega
 
-Ainda preciso revisar a redação final e explicar o código da minha parte,
-conferir o formato com os anexos originais e validar a integração do CSV com
-o painel da Frente 4. As validações são executadas na seção 5 do
-[notebook](frente3_pipeline.ipynb); os pontos de compatibilidade estão abaixo.
-
-Mantive os diários das outras frentes preservados. Este documento trata da
-minha responsabilidade de pipeline e reprodutibilidade; as análises e
-conclusões de negócio continuam nas frentes responsáveis.
-
-## Conferências de integração
-
-- Encontrei uma divergência na Frente 1: a entrada 11 do diário prevê `Int64`
-  para nome, descrição e fotos do cadastro, mas a célula 22 só faz conversão
-  numérica. Preservei o código; essas três colunas são descartadas pela Frente 2.
-- Mantive o comportamento da Frente 2 que admite peso cubado acima de 10 kg
-  quando o peso real está ausente. Na base recebida, os 26 itens sem peso real
-  também ficaram sem peso tarifável. A aplicação histórica do divisor 6000 e
-  do limiar de 10 kg ainda precisa ser confirmada.
-- Mantive a correção de cidades da Frente 1: ela depende da referência por
-  CEP/UF e corrigiu 72 vendedores na base completa e 0 na amostra. Medianas,
-  frequências e escalas da Frente 2 também são calculadas sobre a base recebida.
-- Preservei o `groupby.sum()` da Frente 2, que pode somar zero em grupos
-  totalmente ausentes. Isso não ocorreu com preço ou frete na base real.
-- Para o painel, documentei no dicionário que totais se repetem por item.
-  Após filtros por produto ou vendedor, pedidos devem ser contados com
-  `order_id.nunique()`; `linha_unica_pedido` deve ser usada antes desses filtros.
