@@ -1,5 +1,29 @@
+
+# Ambiente virtual
+venv/
 .venv/
+env/
+
+# Cache do Python
 __pycache__/
+*.py[cod]
+
+# Configurações do VS Code
+.vscode/
+
+# Arquivos temporários
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Jupyter Notebook
 .ipynb_checkpoints/
-dados/brutos/
-dados/frente_3/
+
+# Variáveis de ambiente e credenciais
+.env
+.env.*
+
+# Arquivos temporários de sistema
+*.bak
+*.swp

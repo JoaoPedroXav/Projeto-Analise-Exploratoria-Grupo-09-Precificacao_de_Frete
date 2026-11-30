@@ -1,8 +1,0 @@
-# [IA] registro 6 — ambiente efetivamente usado na validação (Python 3.13.7).
-# Frente 2 testou Python 3.12 e numpy 2.5.3; ver requirements_frente2.txt.
-pandas==3.1.1
-numpy==2.5.5
-scikit-learn==1.9.1
-nbformat==5.11.1
-nbclient==0.11.0
-ipykernel==7.4.0
