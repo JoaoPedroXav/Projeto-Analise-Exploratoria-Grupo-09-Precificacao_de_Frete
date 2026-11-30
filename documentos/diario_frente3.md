@@ -9,7 +9,7 @@ redação técnica tiveram apoio de IA, conforme o registro 6 de
 [`uso_de_ia.md`](../../uso_de_ia.md), na raiz do projeto.
 
 Mantive o formato utilizado pelas outras frentes. As contagens abaixo vêm da
-execução com a base real em 29/11/2026. As regras de limpeza e transformação
+execução com a base real em 30/11/2026. As regras de limpeza e transformação
 reaproveitadas continuam referenciadas nos diários das Frentes 1 e 2.
 
 | Nº | Etapa | Problema encontrado | Decisão tomada | Justificativa | Impacto nos dados |
