@@ -38,12 +38,6 @@ As principais bases utilizadas foram:
 - Clientes (`olist_customers_dataset.csv`);
 - Vendedores (`olist_sellers_dataset.csv`).
 
-**Links dos dados e resultados:**
-
-- **Base analítica:** [Inserir link da base de dados]
-- **Painel interativo:** [Inserir link do dashboard publicado]
-- **Repositório do projeto:** [GitHub](https://github.com/Artur-Alves7/Projeto-Analise-Exploratoria-Grupo-09-)
-
 ## 4. Processo de tratamento dos dados
 
 O processo foi organizado em etapas para transformar as bases originais em uma base analítica adequada às perguntas de negócio.
