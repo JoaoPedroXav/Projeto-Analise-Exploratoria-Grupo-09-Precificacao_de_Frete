@@ -1,8 +1,8 @@
-# Projeto de Análise Exploratória — Precificação de Frete
+# Projeto-Analise-Exploratoria-Grupo-09 — Precificação de Frete
 
 Projeto acadêmico desenvolvido em equipe para analisar os custos de frete em pedidos de comércio eletrônico, utilizando técnicas de Ciência de Dados, análise exploratória, tratamento de dados e visualização de informações.
 
-Repositório: [GitHub](https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete).
+Repositório: [GitHub](https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete).
 
 ## 1. Integrantes e divisão das atividades
 
@@ -92,13 +92,13 @@ O dashboard conta com filtros interativos, indicadores, gráficos, tabelas e con
 1. Clone o repositório:
 
    ```bash
-   git clone https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete.git
+   git clone https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete.git
    ```
 
 2. Entre na pasta do projeto:
 
    ```bash
-   cd Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete
+   cd Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete
    ```
 
 3. Instale as dependências:
@@ -128,6 +128,7 @@ Os resultados devem ser utilizados como apoio à tomada de decisão, especialmen
 - Python
 - Pandas
 - NumPy
+- Scikit-learn
 - Matplotlib
 - Plotly
 - Streamlit

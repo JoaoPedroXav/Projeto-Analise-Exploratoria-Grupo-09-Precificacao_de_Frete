@@ -40,7 +40,7 @@ def main():
             notebook,
             timeout=180,
             kernel_name='frente3-validacao',
-            resources={'metadata': {'path': str(RAIZ)}},
+            resources={'metadata': {'path': str(CAMINHO_NOTEBOOK.parent)}},
         ).execute()
 
     saidas = '\n'.join(
@@ -49,7 +49,9 @@ def main():
         if cell.cell_type == 'code'
         for output in cell.get('outputs', [])
     )
-    assert str(CAMINHO_BASE) in saidas
+    assert 'entrada: dados/brutos' in saidas
+    assert f'Saída: {CAMINHO_BASE.relative_to(RAIZ)}' in saidas
+    assert str(RAIZ) not in saidas
     assert 'Exportado: base_analitica.csv' in saidas
     assert CAMINHO_BASE.is_file(), f'Base oficial não gerada: {CAMINHO_BASE}'
 

@@ -4,9 +4,10 @@ venv/
 .venv/
 env/
 
-# Cache do Python
+# Cache e arquivos compilados do Python
 __pycache__/
 *.py[cod]
+*$py.class
 
 # Configurações do VS Code
 .vscode/
@@ -27,8 +28,3 @@ Thumbs.db
 # Arquivos temporários de sistema
 *.bak
 *.swp
-
-# Arquivos temporários do Python
-__pycache__/
-*.py[cod]
-*$py.class

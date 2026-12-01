@@ -1,6 +1,6 @@
 # Diário de Decisões
 
-## Ciência de Dados — Grupo 4 | Briefing 4: Precificação de Frete
+## Ciência de Dados — Projeto-Analise-Exploratoria-Grupo-09 | Briefing 4: Precificação de Frete
 
 Este documento reúne, em ordem cronológica de desenvolvimento, as decisões registradas pelas Frentes 1, 2 e 3 do projeto. As entradas foram consolidadas em uma única tabela e renumeradas continuamente, preservando os problemas identificados, as decisões tomadas, suas justificativas e os impactos observados nos dados.
 
