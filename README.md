@@ -2,6 +2,8 @@
 
 Projeto acadêmico desenvolvido em equipe para analisar os custos de frete em pedidos de comércio eletrônico, utilizando técnicas de Ciência de Dados, análise exploratória, tratamento de dados e visualização de informações.
 
+Repositório: [GitHub](https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete).
+
 ## 1. Integrantes e divisão das atividades
 
 | Integrante | Responsabilidade |
@@ -85,7 +87,35 @@ Compara os custos entre regiões de clientes e vendedores e diferentes tipos de 
 
 O dashboard conta com filtros interativos, indicadores, gráficos, tabelas e conclusões descritivas para facilitar a exploração dos resultados.
 
-## 7. Principais conclusões
+## 7. Como executar o projeto
+
+1. Clone o repositório:
+
+   ```bash
+   git clone https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete.git
+   ```
+
+2. Entre na pasta do projeto:
+
+   ```bash
+   cd Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete
+   ```
+
+3. Instale as dependências:
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Inicie o dashboard:
+
+   ```bash
+   streamlit run app.py
+   ```
+
+O dashboard carrega automaticamente a base local `dados/base_analitica.csv`. Mantenha esse arquivo dentro da pasta `dados`, conforme a estrutura esperada pela aplicação.
+
+## 8. Principais conclusões
 
 A análise permite observar o comportamento dos custos de frete sob diferentes perspectivas, considerando a localização dos pedidos, as características dos produtos e as rotas entre clientes e vendedores.
 
@@ -93,7 +123,7 @@ As três dimensões analisadas ajudam a identificar diferenças regionais, inves
 
 Os resultados devem ser utilizados como apoio à tomada de decisão, especialmente na identificação de possíveis oportunidades de revisão da política de frete. As associações encontradas não devem ser interpretadas isoladamente como relações de causalidade.
 
-## 8. Tecnologias utilizadas
+## 9. Tecnologias utilizadas
 
 - Python
 - Pandas
