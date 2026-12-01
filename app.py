@@ -1,6 +1,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
@@ -10,6 +11,7 @@ import streamlit as st
 # 1. CONFIGURAÇÕES GERAIS
 # ============================================================
 
+# [IA] registro 17
 st.set_page_config(
     page_title="Análise de Frete",
     page_icon="📦",
@@ -20,6 +22,7 @@ st.set_page_config(
 PASTA_PROJETO = Path(__file__).parent
 DATA_PATH = PASTA_PROJETO / "dados" / "base_analitica.csv"
 
+# [IA] registro 17
 NAVY = "#0B1F3A"
 BLUE = "#1E63D6"
 TEXT_MUTED = "#5B6B82"
@@ -82,6 +85,11 @@ COLUNAS = [
     "valor_total_pedido",
     "linha_unica_pedido",
     "qtd_itens_pedido",
+    "frete_pct_pedido",
+    "frete_por_kg_tarifavel",
+    "regiao_vendedor",
+    "frete_mediano_grupo",
+    "frete_relativo",
 ]
 
 
@@ -89,6 +97,7 @@ COLUNAS = [
 # 2. ESTILO VISUAL
 # ============================================================
 
+# [IA] registro 17
 st.markdown(
     """
     <style>
@@ -252,6 +261,7 @@ st.markdown(
 # 3. FUNÇÕES AUXILIARES
 # ============================================================
 
+# [IA] registro 17
 def br(valor, casas=0):
     if pd.isna(valor):
         return "—"
@@ -457,6 +467,10 @@ def carregar_dados(caminho, modificacao):
         "valor_total_pedido",
         "linha_unica_pedido",
         "qtd_itens_pedido",
+        "frete_pct_pedido",
+        "frete_por_kg_tarifavel",
+        "frete_mediano_grupo",
+        "frete_relativo",
     ]
 
     for coluna in numericas:
@@ -465,18 +479,9 @@ def carregar_dados(caminho, modificacao):
             errors="coerce",
         )
 
-    df["valor_item_total"] = (
-        df["price"] + df["freight_value"]
-    )
-
-    df["participacao_frete"] = (
-        df["freight_value"]
-        / df["valor_item_total"].replace(0, pd.NA)
-    )
-
-    df["frete_por_kg"] = (
-        df["freight_value"]
-        / df["peso_tarifavel_kg"].replace(0, pd.NA)
+    df[numericas] = df[numericas].replace(
+        [np.inf, -np.inf],
+        np.nan,
     )
 
     return df
@@ -497,9 +502,10 @@ def pagina_estado(df):
 
     d = d.dropna(
         subset=[
+            "order_id",
             "customer_state",
             "frete_pedido",
-            "valor_total_pedido",
+            "frete_pct_pedido",
             "order_purchase_timestamp",
         ]
     )
@@ -545,21 +551,33 @@ def pagina_estado(df):
         st.warning("Nenhum pedido encontrado com os filtros selecionados.")
         return
 
+    por_estado = (
+        d.groupby("customer_state")
+        .agg(
+            pedidos=("order_id", "nunique"),
+            frete_total=("frete_pedido", "sum"),
+            frete_medio=("frete_pedido", "mean"),
+            participacao_frete=("frete_pct_pedido", "median"),
+        )
+        .reset_index()
+    )
+
+    por_estado = por_estado[
+        por_estado["pedidos"] >= minimo
+    ].sort_values(
+        "participacao_frete",
+        ascending=False,
+    )
+
+    if por_estado.empty:
+        st.warning("Nenhum estado atende à quantidade mínima selecionada.")
+        return
+
+    d = d[d["customer_state"].isin(por_estado["customer_state"])]
     pedidos = d["order_id"].nunique()
     frete_total = d["frete_pedido"].sum()
-    valor_total = d["valor_total_pedido"].sum()
-
-    participacao = (
-        frete_total / valor_total
-        if valor_total > 0
-        else 0
-    )
-
-    frete_medio = (
-        frete_total / pedidos
-        if pedidos > 0
-        else 0
-    )
+    participacao = d["frete_pct_pedido"].median()
+    frete_medio = d["frete_pedido"].mean()
 
     secao("Indicadores principais")
 
@@ -577,7 +595,7 @@ def pagina_estado(df):
         {
             "label": "Participação do frete",
             "value": pct(participacao),
-            "help": "Frete / valor total dos pedidos",
+            "help": "Mediana de frete_pct_pedido por pedido",
         },
         {
             "label": "Frete médio por pedido",
@@ -585,39 +603,6 @@ def pagina_estado(df):
             "help": "Média por pedido",
         },
     ])
-
-    por_estado = (
-        d.groupby("customer_state")
-        .agg(
-            pedidos=("order_id", "nunique"),
-            frete_total=("frete_pedido", "sum"),
-            valor_total=("valor_total_pedido", "sum"),
-        )
-        .reset_index()
-    )
-
-    por_estado["participacao_frete"] = (
-        por_estado["frete_total"]
-        / por_estado["valor_total"].replace(0, pd.NA)
-    )
-
-    por_estado["frete_medio"] = (
-        por_estado["frete_total"]
-        / por_estado["pedidos"].replace(0, pd.NA)
-    )
-
-    por_estado = por_estado[
-        por_estado["pedidos"] >= minimo
-    ]
-
-    por_estado = por_estado.sort_values(
-        "participacao_frete",
-        ascending=False,
-    )
-
-    if por_estado.empty:
-        st.warning("Nenhum estado atende à quantidade mínima selecionada.")
-        return
 
     secao("Comparação entre estados")
 
@@ -711,19 +696,12 @@ def pagina_estado(df):
     maior = por_estado.iloc[0]
 
     insight(
-        f"O estado com maior participação do frete é "
+        f"A maior mediana de participação do frete por pedido nesta "
+        f"seleção é do estado "
         f"<b>{maior['customer_state']}</b>, com "
-        f"<b>{pct(maior['participacao_frete'])}</b> do valor total "
-        f"dos pedidos. Essa comparação ajuda a identificar estados "
-        f"onde o custo de entrega representa uma parcela maior "
-        f"do valor comercializado."
+        f"<b>{pct(maior['participacao_frete'])}</b>. O valor representa "
+        f"a participação típica do frete nos pedidos daquele estado."
     )
-
-    st.caption(
-        "A participação é calculada pela soma do frete dividida "
-        "pela soma do valor total dos pedidos."
-    )
-
 
 # ============================================================
 # 6. PÁGINA 2 — PESO, DIMENSÕES E FRETE
@@ -736,17 +714,13 @@ def pagina_peso(df):
         "Investigue a relação entre características físicas dos produtos e os custos de entrega.",
     )
 
-    d = df[
-        (df["peso_tarifavel_kg"] > 0)
-        & (df["freight_value"] >= 0)
-    ].copy()
-
-    d = d.dropna(
-        subset=[
-            "peso_tarifavel_kg",
-            "freight_value",
-        ]
-    )
+    d = df.dropna(
+        subset=["peso_tarifavel_kg", "freight_value"]
+    ).copy()
+    d = d[
+        (d["peso_tarifavel_kg"] > 0)
+        & (d["freight_value"] >= 0)
+    ]
 
     if d.empty:
         st.warning("Não existem dados suficientes para esta análise.")
@@ -787,16 +761,10 @@ def pagina_peso(df):
         st.warning("Nenhum item encontrado com os filtros selecionados.")
         return
 
-    total_itens = len(d)
+    total_itens = d[["order_id", "order_item_id"]].drop_duplicates().shape[0]
     frete_medio = d["freight_value"].mean()
     peso_medio = d["peso_tarifavel_kg"].mean()
-
-    frete_kg = (
-        d["frete_por_kg"]
-        .replace([float("inf"), -float("inf")], pd.NA)
-        .dropna()
-        .mean()
-    )
+    frete_kg = d["frete_por_kg_tarifavel"].median()
 
     secao("Indicadores principais")
 
@@ -817,9 +785,9 @@ def pagina_peso(df):
             "help": "Peso considerado na análise",
         },
         {
-            "label": "Frete médio por kg",
+            "label": "Frete mediano por kg",
             "value": brl(frete_kg),
-            "help": "Frete dividido pelo peso tarifável",
+            "help": "Mediana de frete_por_kg_tarifavel",
         },
     ])
 
@@ -889,10 +857,11 @@ def pagina_peso(df):
             observed=True,
         )
         .agg(
-            itens=("order_item_id", "count"),
+            itens=("freight_value", "size"),
             frete_medio=("freight_value", "mean"),
             peso_medio=("peso_tarifavel_kg", "mean"),
-            frete_kg=("frete_por_kg", "mean"),
+            frete_kg=("frete_por_kg_tarifavel", "median"),
+            frete_relativo=("frete_relativo", "median"),
         )
         .reset_index()
     )
@@ -925,11 +894,34 @@ def pagina_peso(df):
                 "faixa_peso": "Faixa de peso",
                 "frete_kg": "Frete por kg (R$)",
             },
-            title="Frete por kg em cada faixa",
+            title="Mediana do frete por kg em cada faixa",
             color_discrete_sequence=[NAVY],
         )
 
         mostrar(fig, altura=380)
+
+    if not por_faixa.empty:
+        secao("Frete relativo por faixa de peso")
+
+        fig = px.bar(
+            por_faixa,
+            x="faixa_peso",
+            y="frete_relativo",
+            text_auto=".2f",
+            labels={
+                "faixa_peso": "Faixa de peso real",
+                "frete_relativo": "Frete / mediana do grupo",
+            },
+            title="Mediana do frete relativo por faixa",
+            color_discrete_sequence=[BLUE],
+        )
+        fig.add_hline(
+            y=1,
+            line_dash="dash",
+            line_color=TEXT_MUTED,
+            annotation_text="Mediana do grupo = 1",
+        )
+        mostrar(fig, altura=360)
 
     secao("Correlação entre variáveis")
 
@@ -1025,12 +1017,6 @@ def pagina_peso(df):
             f"estão associados ao custo de transporte."
         )
 
-    st.caption(
-        "A correlação de Pearson indica associação linear entre "
-        "variáveis. Ela não comprova causalidade."
-    )
-
-
 # ============================================================
 # 7. PÁGINA 3 — FRETE POR REGIÃO E TIPO DE ROTA
 # ============================================================
@@ -1039,21 +1025,25 @@ def pagina_politica(df):
 
     cabecalho(
         "Frete por região e tipo de rota",
-        "Compare o peso financeiro do frete considerando a região do cliente e a distância entre vendedor e comprador.",
+        "Investigue os custos de frete por regiões de origem e destino, tipo de rota e faixa de peso.",
     )
 
     d = df.dropna(
         subset=[
             "regiao_cliente",
+            "regiao_vendedor",
             "tipo_rota",
+            "faixa_peso",
             "freight_value",
-            "price",
+            "frete_mediano_grupo",
+            "frete_relativo",
         ]
     ).copy()
 
     d = d[
         (d["freight_value"] >= 0)
-        & (d["price"] >= 0)
+        & (d["frete_mediano_grupo"] > 0)
+        & (d["frete_relativo"] >= 0)
     ]
 
     if d.empty:
@@ -1072,12 +1062,8 @@ def pagina_politica(df):
         regiao = st.selectbox(
             "Região do cliente",
             regioes,
+            key="regiao_cliente_rota",
         )
-
-        if regiao != "Todas":
-            d = d[
-                d["regiao_cliente"].astype(str) == regiao
-            ]
 
     with col2:
         rotas = ["Todas"] + opcao_todos(
@@ -1087,35 +1073,79 @@ def pagina_politica(df):
         rota = st.selectbox(
             "Tipo de rota",
             rotas,
+            key="tipo_rota_analise",
         )
 
-        if rota != "Todas":
-            d = d[
-                d["tipo_rota"].astype(str) == rota
-            ]
+    col3, col4 = st.columns(2)
 
-    minimo = st.slider(
-        "Quantidade mínima de itens por estado",
-        min_value=1,
-        max_value=max(1, len(d)),
-        value=1,
-    )
+    with col3:
+        regioes_vendedor = ["Todas"] + opcao_todos(
+            d["regiao_vendedor"]
+        )
+        regiao_vendedor = st.selectbox(
+            "Região do vendedor",
+            regioes_vendedor,
+            key="regiao_vendedor_rota",
+        )
+
+    with col4:
+        faixas = ["Todas"] + [
+            faixa for faixa in FAIXAS
+            if faixa in d["faixa_peso"].unique()
+        ]
+        faixa = st.selectbox(
+            "Faixa de peso real",
+            faixas,
+            key="faixa_peso_rota",
+        )
+
+    if regiao != "Todas":
+        d = d[d["regiao_cliente"] == regiao]
+    if rota != "Todas":
+        d = d[d["tipo_rota"] == rota]
+    if regiao_vendedor != "Todas":
+        d = d[d["regiao_vendedor"] == regiao_vendedor]
+    if faixa != "Todas":
+        d = d[d["faixa_peso"] == faixa]
 
     if d.empty:
         st.warning("Nenhum item encontrado com os filtros selecionados.")
         return
 
-    frete_total = d["freight_value"].sum()
-    valor_total = d["valor_item_total"].sum()
-
-    participacao = (
-        frete_total / valor_total
-        if valor_total > 0
-        else 0
+    chaves_grupo = [
+        "regiao_cliente",
+        "regiao_vendedor",
+        "tipo_rota",
+        "faixa_peso",
+    ]
+    tamanhos_grupo = (
+        d.groupby(chaves_grupo, observed=True)
+        .size()
+        .rename("itens")
+        .reset_index()
     )
+    maximo = max(1, int(tamanhos_grupo["itens"].max()))
+    minimo = st.slider(
+        "Quantidade mínima de itens por combinação",
+        min_value=1,
+        max_value=maximo,
+        value=1,
+        key="minimo_itens_rota",
+    )
+    grupos_validos = tamanhos_grupo.loc[
+        tamanhos_grupo["itens"] >= minimo,
+        chaves_grupo,
+    ]
+    d = d.merge(grupos_validos, on=chaves_grupo, how="inner")
 
+    if d.empty:
+        st.warning("Nenhuma combinação atende à quantidade mínima selecionada.")
+        return
+
+    itens = d[["order_id", "order_item_id"]].drop_duplicates().shape[0]
+    pedidos = d["order_id"].nunique()
     frete_medio = d["freight_value"].mean()
-    itens = len(d)
+    frete_relativo_mediano = d["frete_relativo"].median()
 
     secao("Indicadores principais")
 
@@ -1123,26 +1153,24 @@ def pagina_politica(df):
         {
             "label": "Itens analisados",
             "value": inteiro(itens),
-            "help": "Itens de pedidos",
+            "help": "Itens únicos no recorte",
         },
         {
-            "label": "Frete total",
-            "value": brl(frete_total),
-            "help": "Soma do frete dos itens",
-        },
-        {
-            "label": "Participação do frete",
-            "value": pct(participacao),
-            "help": "Frete / valor do item com frete",
+            "label": "Pedidos analisados",
+            "value": inteiro(pedidos),
+            "help": "Pedidos únicos no recorte",
         },
         {
             "label": "Frete médio por item",
             "value": brl(frete_medio),
-            "help": "Média do frete",
+            "help": "Média de freight_value",
+        },
+        {
+            "label": "Frete relativo mediano",
+            "value": f"{br(frete_relativo_mediano, 2)}×",
+            "help": "frete_relativo; 1× equivale à mediana do grupo",
         },
     ])
-
-    secao("Comparação por região e tipo de rota")
 
     por_regiao_rota = (
         d.groupby(
@@ -1150,22 +1178,46 @@ def pagina_politica(df):
             observed=True,
         )
         .agg(
-            itens=("order_item_id", "count"),
-            frete_total=("freight_value", "sum"),
-            valor_total=("valor_item_total", "sum"),
+            itens=("freight_value", "size"),
+            frete_medio=("freight_value", "mean"),
+            frete_relativo=("frete_relativo", "median"),
         )
         .reset_index()
     )
 
-    por_regiao_rota["participacao_frete"] = (
-        por_regiao_rota["frete_total"]
-        / por_regiao_rota["valor_total"].replace(0, pd.NA)
+    por_regiao = (
+        d.groupby(
+            ["regiao_vendedor", "regiao_cliente"],
+            observed=True,
+        )
+        .agg(
+            itens=("freight_value", "size"),
+            frete_relativo=("frete_relativo", "median"),
+        )
+        .reset_index()
     )
 
-    por_regiao_rota["frete_medio"] = (
-        por_regiao_rota["frete_total"]
-        / por_regiao_rota["itens"].replace(0, pd.NA)
+    por_peso_rota = (
+        d.groupby(
+            ["faixa_peso", "tipo_rota"],
+            observed=True,
+        )
+        .agg(
+            itens=("freight_value", "size"),
+            frete_medio=("freight_value", "mean"),
+            frete_mediano_grupo=("frete_mediano_grupo", "median"),
+            frete_relativo=("frete_relativo", "median"),
+        )
+        .reset_index()
     )
+    por_peso_rota["faixa_peso"] = pd.Categorical(
+        por_peso_rota["faixa_peso"],
+        categories=FAIXAS,
+        ordered=True,
+    )
+    por_peso_rota = por_peso_rota.sort_values("faixa_peso")
+
+    secao("Comportamento do frete por região e rota")
 
     col1, col2 = st.columns(2)
 
@@ -1173,41 +1225,39 @@ def pagina_politica(df):
         fig = px.bar(
             por_regiao_rota,
             x="regiao_cliente",
-            y="participacao_frete",
+            y="frete_relativo",
             color="tipo_rota",
             barmode="group",
             labels={
                 "regiao_cliente": "Região",
-                "participacao_frete": "Participação do frete",
+                "frete_relativo": "Mediana do frete relativo",
                 "tipo_rota": "Tipo de rota",
             },
-            title="Participação do frete por região e rota",
+            title="Frete relativo por região do cliente e rota",
             color_discrete_sequence=SERIES,
         )
-
-        fig.update_yaxes(tickformat=".0%")
+        fig.add_hline(
+            y=1,
+            line_dash="dash",
+            line_color=TEXT_MUTED,
+        )
 
         mostrar(fig, altura=400)
 
     with col2:
-        matriz = por_regiao_rota.pivot(
-            index="regiao_cliente",
-            columns="tipo_rota",
-            values="participacao_frete",
+        matriz = por_regiao.pivot(
+            index="regiao_vendedor",
+            columns="regiao_cliente",
+            values="frete_relativo",
         )
-
         matriz = matriz.reindex(
-            index=[
-                r for r in REGIOES
-                if r in matriz.index
-            ]
+            index=[r for r in REGIOES if r in matriz.index],
+            columns=[r for r in REGIOES if r in matriz.columns],
         )
-
         if not matriz.empty:
-
             fig = px.imshow(
                 matriz,
-                text_auto=".1%",
+                text_auto=".2f",
                 aspect="auto",
                 color_continuous_scale=[
                     "#EAF1FB",
@@ -1216,139 +1266,99 @@ def pagina_politica(df):
                     "#0B1F3A",
                 ],
                 labels={
-                    "x": "Tipo de rota",
-                    "y": "Região",
-                    "color": "Participação",
+                    "x": "Região do cliente",
+                    "y": "Região do vendedor",
+                    "color": "Frete relativo mediano",
                 },
-                title="Mapa de calor da participação do frete",
+                title="Frete relativo mediano: origem x destino",
             )
-
             mostrar(fig, altura=400)
-
         else:
             st.info(
-                "Não há dados suficientes para montar o mapa de calor."
+                "Não há dados suficientes para montar o mapa regional."
             )
 
-    secao("Ranking de estados")
+    secao("Comparação entre faixas de peso e rotas")
 
-    por_estado = (
-        d.groupby("customer_state")
+    fig = px.bar(
+        por_peso_rota,
+        x="faixa_peso",
+        y="frete_relativo",
+        color="tipo_rota",
+        barmode="group",
+        labels={
+            "faixa_peso": "Faixa de peso real",
+            "frete_relativo": "Mediana do frete relativo",
+            "tipo_rota": "Tipo de rota",
+        },
+        title="Frete relativo por faixa de peso e tipo de rota",
+        color_discrete_sequence=SERIES,
+    )
+    fig.add_hline(
+        y=1,
+        line_dash="dash",
+        line_color=TEXT_MUTED,
+    )
+    mostrar(fig, altura=420)
+
+    secao("Detalhamento dos grupos filtrados")
+
+    ranking = (
+        d.groupby(chaves_grupo, observed=True)
         .agg(
-            itens=("order_item_id", "count"),
-            frete_total=("freight_value", "sum"),
-            valor_total=("valor_item_total", "sum"),
+            itens=("freight_value", "size"),
+            frete_medio=("freight_value", "mean"),
+            frete_mediano_grupo=("frete_mediano_grupo", "median"),
+            frete_relativo=("frete_relativo", "median"),
         )
         .reset_index()
+        .sort_values("frete_relativo", ascending=False)
+    )
+    ranking["Frete médio"] = ranking["frete_medio"].map(brl)
+    ranking["Mediana de referência"] = ranking["frete_mediano_grupo"].map(brl)
+    ranking["Frete relativo mediano"] = ranking["frete_relativo"].map(
+        lambda valor: f"{br(valor, 2)}×"
+    )
+    ranking["Itens"] = ranking["itens"].map(inteiro)
+    tabela(
+        ranking[
+            [
+                "regiao_vendedor",
+                "regiao_cliente",
+                "tipo_rota",
+                "faixa_peso",
+                "Itens",
+                "Frete médio",
+                "Mediana de referência",
+                "Frete relativo mediano",
+            ]
+        ].rename(
+            columns={
+                "regiao_vendedor": "Região do vendedor",
+                "regiao_cliente": "Região do cliente",
+                "tipo_rota": "Tipo de rota",
+                "faixa_peso": "Faixa de peso",
+            }
+        )
     )
 
-    por_estado["participacao_frete"] = (
-        por_estado["frete_total"]
-        / por_estado["valor_total"].replace(0, pd.NA)
+    maior = por_regiao_rota.loc[
+        por_regiao_rota["frete_relativo"].idxmax()
+    ]
+    insight(
+        f"Neste recorte, a maior mediana do frete relativo aparece "
+        f"para clientes da região <b>{maior['regiao_cliente']}</b> "
+        f"na rota <b>{maior['tipo_rota']}</b>, em "
+        f"<b>{br(maior['frete_relativo'], 2)}×</b> a mediana de "
+        f"referência das combinações de rota e faixa de peso. "
+        f"É uma comparação descritiva dos itens filtrados."
     )
-
-    por_estado["frete_medio"] = (
-        por_estado["frete_total"]
-        / por_estado["itens"].replace(0, pd.NA)
-    )
-
-    por_estado = por_estado[
-        por_estado["itens"] >= minimo
-    ].sort_values(
-        "participacao_frete",
-        ascending=False,
-    )
-
-    if not por_estado.empty:
-
-        grafico = por_estado.sort_values(
-            "participacao_frete"
-        )
-
-        fig = px.bar(
-            grafico,
-            x="participacao_frete",
-            y="customer_state",
-            orientation="h",
-            labels={
-                "participacao_frete": "Participação do frete",
-                "customer_state": "Estado",
-            },
-            title="Participação do frete por estado",
-            color_discrete_sequence=[BLUE],
-        )
-
-        fig.update_xaxes(tickformat=".0%")
-
-        mostrar(fig, altura=420)
-
-        ranking = por_estado.copy()
-
-        ranking["Frete total"] = (
-            ranking["frete_total"].map(brl)
-        )
-
-        ranking["Frete médio"] = (
-            ranking["frete_medio"].map(brl)
-        )
-
-        ranking["Participação"] = (
-            ranking["participacao_frete"].map(pct)
-        )
-
-        ranking["Itens"] = (
-            ranking["itens"].map(inteiro)
-        )
-
-        tabela(
-            ranking[
-                [
-                    "customer_state",
-                    "Itens",
-                    "Frete total",
-                    "Frete médio",
-                    "Participação",
-                ]
-            ].rename(
-                columns={
-                    "customer_state": "Estado"
-                }
-            )
-        )
-
-        maior = por_estado.iloc[0]
-
-        insight(
-            f"O estado com maior participação do frete nesta seleção "
-            f"é <b>{maior['customer_state']}</b>, com "
-            f"<b>{pct(maior['participacao_frete'])}</b>. "
-            f"Os resultados permitem comparar diferenças regionais "
-            f"e entre tipos de rota."
-        )
-
-    else:
-        st.info(
-            "Nenhum estado atende à quantidade mínima de itens selecionada."
-        )
-
-    st.markdown(
-        """
-        <div class="info-box">
-            <b>Importante:</b> esta página analisa a participação do
-            frete no valor dos itens por região e tipo de rota.
-            A base não contém regras comerciais específicas de
-            precificação, portanto os resultados não comprovam
-            o impacto de uma política de frete específica.
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
 
 # ============================================================
 # 8. MENU LATERAL E NAVEGAÇÃO
 # ============================================================
 
+# [IA] registro 17
 PAGINAS = {
     "Frete por estado": pagina_estado,
     "Peso, dimensões e frete": pagina_peso,
@@ -1396,6 +1406,7 @@ with st.sidebar:
 # 9. INICIALIZAÇÃO DO DASHBOARD
 # ============================================================
 
+# [IA] registro 17
 if not DATA_PATH.exists():
 
     st.error("Arquivo de dados não encontrado.")
@@ -1421,6 +1432,7 @@ if not DATA_PATH.exists():
     st.stop()
 
 
+# [IA] registro 17
 try:
 
     dados = carregar_dados(
@@ -1442,6 +1454,7 @@ except Exception as erro:
     st.stop()
 
 
+# [IA] registro 17
 if dados.empty:
 
     st.warning("A base de dados está vazia.")
@@ -1452,4 +1465,5 @@ if dados.empty:
 # 10. ABRIR A PÁGINA SELECIONADA
 # ============================================================
 
+# [IA] registro 17
 PAGINAS[escolha](dados)
