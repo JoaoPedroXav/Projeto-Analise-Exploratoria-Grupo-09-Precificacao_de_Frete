@@ -39,6 +39,11 @@ class DataLoadingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Colunas não encontradas"):
             carregar_dados(b"order_id\n1\n")
 
+    def test_loads_official_csv_from_repository(self):
+        dados = carregar_dados("dados/base_analitica.csv")
+
+        self.assertEqual(dados.shape, (110197, len(COLUNAS)))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 from io import BytesIO
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -22,6 +23,8 @@ FAIXAS = [
     "acima de 10 kg",
 ]
 REGIOES = ["Norte", "Nordeste", "Centro-Oeste", "Sudeste", "Sul"]
+
+CAMINHO_BASE_PADRAO = Path(__file__).resolve().parent / "dados" / "base_analitica.csv"
 
 COLUNAS = [
     "order_id", "order_item_id", "order_purchase_timestamp", "price",
@@ -160,17 +163,24 @@ def marca_sidebar():
         )
         st.divider()
         st.markdown("#### DADOS")
+        if CAMINHO_BASE_PADRAO.is_file():
+            st.caption("Base oficial: `dados/base_analitica.csv`")
+        else:
+            st.warning("A base oficial não foi encontrada.")
         st.file_uploader(
-            "Enviar base tratada (CSV)",
+            "Substituir pela base própria (opcional)",
             type=["csv"],
             key="base_tratada_upload",
-            help="Envie a base tratada para carregar as análises. O arquivo não é salvo no projeto.",
+            help="Se enviado, este CSV substitui temporariamente a base oficial nesta sessão.",
         )
 
 
 @st.cache_data(show_spinner="Carregando base de dados...")
 def carregar_dados(arquivo):
-    df = pd.read_csv(BytesIO(arquivo))
+    if isinstance(arquivo, (bytes, bytearray)):
+        df = pd.read_csv(BytesIO(bytes(arquivo)))
+    else:
+        df = pd.read_csv(arquivo)
     faltantes = [coluna for coluna in COLUNAS if coluna not in df.columns]
     if faltantes:
         raise ValueError("Colunas não encontradas: " + ", ".join(faltantes))
@@ -193,13 +203,22 @@ def carregar_dados(arquivo):
 def obter_dados():
     arquivo_enviado = st.session_state.get("base_tratada_upload")
     if arquivo_enviado is None:
-        st.info("Envie uma base tratada em CSV pela barra lateral para abrir o painel.")
-        st.stop()
+        if not CAMINHO_BASE_PADRAO.is_file():
+            st.error(
+                "Base oficial não encontrada em "
+                "`dados/base_analitica.csv`. Gere o pipeline ou envie um CSV pela barra lateral."
+            )
+            st.stop()
+        origem = CAMINHO_BASE_PADRAO
+        nome_origem = CAMINHO_BASE_PADRAO.name
+    else:
+        origem = arquivo_enviado.getvalue()
+        nome_origem = arquivo_enviado.name
 
     try:
-        return carregar_dados(arquivo_enviado.getvalue())
-    except (UnicodeDecodeError, pd.errors.ParserError, ValueError) as erro:
-        st.error(f"Não foi possível carregar '{arquivo_enviado.name}': {erro}")
+        return carregar_dados(origem)
+    except (UnicodeDecodeError, pd.errors.ParserError, ValueError, FileNotFoundError) as erro:
+        st.error(f"Não foi possível carregar '{nome_origem}': {erro}")
         st.stop()
 
 

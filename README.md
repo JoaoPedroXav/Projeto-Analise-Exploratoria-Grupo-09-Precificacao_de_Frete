@@ -2,7 +2,7 @@
 
 Projeto acadêmico desenvolvido em equipe para investigar os custos de frete em pedidos de comércio eletrônico. O trabalho utiliza Python para exploração, limpeza, transformação e integração de dados, além de um dashboard interativo desenvolvido com Streamlit para apresentar os resultados.
 
-**Repositório:** [Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete](https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete)
+**Repositório:** [Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete](https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete)
 
 **Dashboard:** [Acessar aplicação no Streamlit](https://joaopedroxav-projeto-analise-exploratoria-grupo-09-p-app-opewie.streamlit.app/)
 
@@ -198,13 +198,13 @@ A página permite filtrar região de entrega, região de origem e tipo de rota, 
 ### 7.1. Clonar o repositório
 
 ```bash
-git clone https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete.git
+git clone https://github.com/JoaoPedroXav/Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete.git
 ```
 
 Entre na pasta:
 
 ```bash
-cd Projeto-Analise-Exploratoria-Grupo-09-Precificacao_de_Frete
+cd Projeto-Analise-Exploratoria-Grupo4-Precificacao_de_Frete
 ```
 
 ### 7.2. Criar ambiente virtual
@@ -273,11 +273,23 @@ Na raiz do projeto, execute:
 streamlit run app.py
 ```
 
-O Streamlit abrirá a aplicação no navegador.
+O Streamlit abrirá a aplicação no navegador e carregará automaticamente
+`dados/base_analitica.csv`. A base oficial já está versionada no repositório.
+Um CSV próprio pode ser enviado opcionalmente pela barra lateral em
+**Substituir pela base própria (opcional)**; ele substitui a base oficial somente
+nesta sessão e não é salvo no projeto.
 
-**Importante:** o dashboard solicita o envio da base analítica em formato CSV pela barra lateral, no campo **Enviar base tratada (CSV)**. Selecione o arquivo `dados/base_analitica.csv` gerado pelo pipeline.
+### 7.6. Validar o pipeline
 
-O arquivo enviado é utilizado na sessão da aplicação e não é salvo automaticamente no projeto.
+Com o ambiente configurado e os CSVs brutos disponíveis, execute:
+
+```bash
+python scripts/validar_frente3.py
+python -m unittest -v test_dashboard.py
+```
+
+O validador executa o notebook em um kernel novo, testa recortes reproduzíveis
+e confirma a exportação e a releitura de `dados/base_analitica.csv`.
 
 ## 8. Documentação adicional
 
