@@ -71,7 +71,7 @@ Durante o desenvolvimento, alguns desafios exigiram atenção da equipe:
 
 Para apresentar os resultados, foi desenvolvido um dashboard interativo utilizando **Python, Streamlit e Plotly**.
 
-O painel foi organizado em três páginas:
+O painel foi organizado em uma página principal e três páginas nativas do Streamlit:
 
 ### 6.1 Frete por estado
 
@@ -81,9 +81,9 @@ Apresenta indicadores e comparações entre estados, permitindo identificar onde
 
 Investiga a relação entre características físicas dos produtos e os custos de frete, utilizando indicadores, gráficos de dispersão e comparações por faixas de peso.
 
-### 6.3 Frete por região e tipo de rota
+### 6.3 Volume e impacto regional
 
-Compara os custos entre regiões de clientes e vendedores e diferentes tipos de rota, permitindo identificar grupos com maior participação ou valores medianos de frete.
+Relaciona quantidade de pedidos, custo total de frete e impacto proporcional do frete sobre o valor dos produtos, permitindo identificar grupos com volume relevante, custo concentrado ou alto comprometimento financeiro.
 
 O dashboard conta com filtros interativos, indicadores, gráficos, tabelas e conclusões descritivas para facilitar a exploração dos resultados.
 
@@ -113,7 +113,7 @@ O dashboard conta com filtros interativos, indicadores, gráficos, tabelas e con
    streamlit run app.py
    ```
 
-O dashboard carrega automaticamente a base local `dados/base_analitica.csv`. Mantenha esse arquivo dentro da pasta `dados`, conforme a estrutura esperada pela aplicação.
+Para abrir o dashboard, envie uma base tratada em CSV usando **Enviar base tratada (CSV)** na barra lateral. O arquivo precisa conter as colunas esperadas pelo painel e é mantido apenas na sessão, sem ser salvo no projeto.
 
 ## 8. Principais conclusões
 
