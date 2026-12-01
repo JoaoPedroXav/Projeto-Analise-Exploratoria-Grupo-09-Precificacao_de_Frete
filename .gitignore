@@ -27,3 +27,8 @@ Thumbs.db
 # Arquivos temporários de sistema
 *.bak
 *.swp
+
+# Arquivos temporários do Python
+__pycache__/
+*.py[cod]
+*$py.class
