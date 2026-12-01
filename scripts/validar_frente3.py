@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 import json
 import os
 import sys
+import contextlib
+import io
 
 import nbformat
 import pandas as pd
@@ -13,6 +15,62 @@ from nbclient import NotebookClient
 RAIZ = Path(__file__).resolve().parents[1]
 CAMINHO_NOTEBOOK = RAIZ / 'notebooks' / '03_pipeline.ipynb'
 CAMINHO_BASE = RAIZ / 'dados' / 'base_analitica.csv'
+
+
+# [IA] registro 18: regressão de cidades em recortes pequenos e na base completa.
+def validar_amostras(notebook):
+    namespace = {'__name__': '__validacao_amostras__'}
+    fonte_preprocessar = None
+    with contextlib.redirect_stdout(io.StringIO()):
+        for cell in notebook.cells:
+            if cell.cell_type == 'code' and any(m in cell.source for m in
+                    ['from pathlib import Path', 'ARQUIVOS =', 'def preprocessar']):
+                exec(cell.source, namespace)
+                if 'def preprocessar' in cell.source:
+                    fonte_preprocessar = cell.source
+    brutos = namespace['brutos']
+    preprocessar = namespace['preprocessar']
+    completo = preprocessar(**brutos)
+    # Comparar com a atribuição anterior na base completa, onde havia correções.
+    legado = dict(namespace)
+    exec(fonte_preprocessar.replace(
+        ".map(novas_cidades).astype('string').fillna(df_sellers_limpo['seller_city'])",
+        ".map(novas_cidades).fillna(df_sellers_limpo['seller_city']).astype('string')",
+    ), legado)
+    pd.testing.assert_frame_equal(completo, legado['preprocessar'](**brutos), check_exact=True)
+    assert completo.shape == (110197, 60)
+    assert completo.attrs['auditoria']['cidades_vendedores_corrigidas'] == 72
+    print('PASSOU: 60 colunas idênticas ao código anterior na base completa.')
+    sem_correcoes = 0
+    for semente in [42, 7, 21, 99]:
+        tabelas = dict(brutos)
+        if semente != 42:
+            tabelas['orders'] = brutos['orders'].loc[
+                brutos['orders']['order_status'].eq('delivered')
+                & brutos['orders']['order_id'].isin(brutos['items']['order_id'])]
+        for quantidade in [1, 50, 200, 1000]:
+            recorte = namespace['recortar_por_pedido'](tabelas, quantidade, semente)
+            originais = {nome: df.copy(deep=True) for nome, df in recorte.items()}
+            resultado = preprocessar(**recorte)
+            entregues = recorte['orders'].loc[recorte['orders']['order_status'].eq('delivered'), 'order_id']
+            itens = recorte['items'].loc[recorte['items']['order_id'].isin(entregues)]
+            pd.testing.assert_frame_equal(
+                resultado[['order_id', 'order_item_id']].reset_index(drop=True),
+                itens[['order_id', 'order_item_id']].reset_index(drop=True), check_dtype=False)
+            assert list(resultado.columns) == list(completo.columns)
+            assert isinstance(resultado['seller_city'].dtype, pd.StringDtype)
+            for nome in recorte:
+                pd.testing.assert_frame_equal(recorte[nome], originais[nome])
+            if resultado.attrs['auditoria']['cidades_vendedores_corrigidas'] == 0:
+                sem_correcoes += 1
+                cidades = recorte['sellers'].set_index('seller_id')['seller_city'].astype('string').str.strip().str.lower().replace('', pd.NA)
+                pd.testing.assert_series_equal(
+                    resultado['seller_city'], resultado['seller_id'].map(cidades), check_names=False)
+            if quantidade == 1:
+                assert resultado.attrs['auditoria']['cidades_vendedores_corrigidas'] == 0
+            print(f'PASSOU: {quantidade} pedidos; semente {semente}; cidades e entradas preservadas.')
+    assert sem_correcoes >= 12
+    print(f'PASSOU: {sem_correcoes} recortes sem cidades para corrigir.')
 
 
 def main():
@@ -49,8 +107,9 @@ def main():
         if cell.cell_type == 'code'
         for output in cell.get('outputs', [])
     )
-    assert 'entrada: dados/brutos' in saidas
-    assert f'Saída: {CAMINHO_BASE.relative_to(RAIZ)}' in saidas
+    saidas_normalizadas = saidas.replace('\\', '/')
+    assert 'entrada: dados/brutos' in saidas_normalizadas
+    assert f'Saída: {CAMINHO_BASE.relative_to(RAIZ).as_posix()}' in saidas_normalizadas
     assert str(RAIZ) not in saidas
     assert 'Exportado: base_analitica.csv' in saidas
     assert CAMINHO_BASE.is_file(), f'Base oficial não gerada: {CAMINHO_BASE}'
@@ -75,7 +134,7 @@ def main():
     assert not CAMINHO_BASE.with_suffix('.dicionario.csv').exists()
     assert not CAMINHO_BASE.with_suffix('.manifesto.json').exists()
 
-    nbformat.write(notebook, CAMINHO_NOTEBOOK)
+    validar_amostras(notebook)
     print('PASSOU: notebook completo executado em kernel novo.')
     print(
         f'PASSOU: {CAMINHO_BASE.relative_to(RAIZ)} — '
