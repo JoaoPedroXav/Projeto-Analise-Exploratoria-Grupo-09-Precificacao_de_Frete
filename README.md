@@ -299,7 +299,67 @@ Os documentos abaixo complementam a implementação e permitem acompanhar as dec
 - [Diário de Decisões](documentos/diario_de_decisoes.md) — histórico das decisões técnicas tomadas durante o desenvolvimento.
 - [Uso de Inteligência Artificial](documentos/uso_de_ia.md) — registro da utilização de ferramentas de IA durante o projeto.
 
-## 9. Considerações finais
+## 9. Principais desafios encontrados
+
+Os desafios abaixo estão detalhados no [Diário de Decisões](documentos/diario_de_decisoes.md); o número de cada decisão aparece entre parênteses.
+
+### 9.1. Problemas de qualidade nos dados brutos
+
+- **Datas fora de ordem.** 1.382 pedidos têm etapas em ordem impossível, como aprovação depois do despacho ou despacho antes da compra. Como não dá para saber qual das datas está errada, nenhuma foi alterada: os pedidos foram mantidos e separados em uma lista para conferência (decisão 14).
+- **Cidades com grafias diferentes.** Alguns vendedores tinham a cidade escrita de um jeito que não batia com o dos clientes da mesma região. Sem uma lista oficial de municípios, a correção usou os próprios dados: quando pelo menos três clientes com o mesmo prefixo de CEP e a mesma UF indicavam uma única cidade, o nome do vendedor foi trocado por ela. Foram 72 vendedores corrigidos e 21 divergências mantidas (decisão 16).
+- **Pesos e medidas inválidos.** Quatro produtos tinham peso zero e dois não tinham nenhuma medida. Em vez de preencher com médias, esses valores ficaram vazios, e os 26 itens afetados ficam fora dos cálculos que dependem do peso (decisões 6 e 23).
+- **Zeros à esquerda no CEP.** Lidos como número, prefixos como `01310` viravam `1310`. Os prefixos passaram a ser lidos como texto, e a releitura da base final confere isso (decisões 13 e 44).
+
+### 9.2. Item ou pedido
+
+A base tem uma linha por item, mas a primeira pergunta trata do valor total do pedido, e 9.635 pedidos têm mais de um item. Somar ou tirar a média direto na tabela contaria o mesmo pedido várias vezes. A solução foi calcular os totais de cada pedido, repetidos em todos os seus itens, e marcar uma única linha por pedido com a coluna `linha_unica_pedido`. O painel usa essa marca nas contas por pedido (decisão 21).
+
+### 9.3. Qual conta mede a parcela do frete
+
+A participação do frete no valor do pedido muda conforme a conta: 21,3% pela média por item, 20,9% pela média por pedido, 18,3% pela mediana por pedido e 14,3% somando todos os fretes e dividindo pela soma dos valores. Entre a média por pedido e a soma sobre soma, 20 das 27 UFs mudam de posição no ranking. A equipe escolheu calcular por pedido e resumir cada estado pela mediana: assim cada pedido conta uma vez, os pedidos caros não pesam mais que os outros, e os 879 pedidos em que o frete passa de 60% do total não puxam o resultado (decisão 25).
+
+### 9.4. Peso cubado
+
+Para que caixas grandes e leves não parecessem baratas de entregar, foi criado o peso cubado (volume ÷ 6.000). Na primeira versão, ele substituía o peso real sempre que era maior, o que acontecia em 67,4% dos itens: quase todo produto pequeno passava a "pesar" mais do que pesa. Pela regra dos Correios, o peso cubado só é cobrado acima de 10 kg. Com esse limite, ele passou a valer em 2.722 itens (2,5%), e não em 74.285 (decisão 22).
+
+### 9.5. Valores extremos e distribuições assimétricas
+
+Os fretes muito altos são justamente o que o cliente quer investigar, então nenhum outlier foi excluído (10,77% dos fretes estão fora do intervalo do IQR). Manter os extremos teve efeitos em outras etapas:
+
+- o frete por kg chega a R$ 19.800 em um item de 2 g, provavelmente com peso cadastrado errado; por isso essa coluna é resumida pela mediana, e não pela média (decisão 24);
+- o MinMax direto espremia quase todos os preços perto de zero; preço, frete e peso passaram por `log1p` antes do z-score (decisão 31);
+- pela variância depois do MinMax, o preço, que é essencial, seria descartado; o critério de baixa variância passou a ser o valor mais comum ocupar 95% ou mais das linhas (decisão 32).
+
+### 9.6. Grupos pequenos demais para comparar
+
+As rotas entre o estado do vendedor e o do cliente formam 412 combinações, e 280 delas têm menos de 30 itens. Comparar fretes nesses grupos daria resultados instáveis. As UFs foram agrupadas nas regiões do IBGE, e as rotas em três tipos: mesma UF, mesma região e entre regiões. O frete relativo compara cada item com a mediana do seu grupo de tipo de rota e faixa de peso, e o menor desses grupos tem 1.387 itens (decisões 26 e 28).
+
+### 9.7. Pipeline que funciona em qualquer amostra
+
+Na apresentação, o pipeline roda ao vivo sobre uma amostra. Amostras pequenas revelaram falhas que a base completa escondia:
+
+- o one-hot criava colunas diferentes conforme as categorias presentes (com 200 pedidos aparecem só 19 UFs de cliente); as colunas passaram a vir de listas fixas (decisão 30);
+- sortear itens soltos cortava pedidos ao meio e gerava totais parciais; a amostra passou a ser sorteada por pedido, com semente fixa (decisão 42);
+- a correção das cidades dava erro de tipo quando a amostra não tinha nenhuma cidade a corrigir; o resultado passou a ser convertido para texto antes do preenchimento (registro 15 do [uso de IA](documentos/uso_de_ia.md));
+- os filtros deslizantes do painel quebravam quando os dados filtrados tinham um único valor; foram criados limites seguros para eles (registro 16 do uso de IA).
+
+O script `scripts/validar_frente3.py` testa amostras de 1, 50, 200 e 1.000 pedidos, recortes sem nenhuma cidade a corrigir e a base completa.
+
+### 9.8. Integração entre as frentes
+
+Cada frente dependia da saída da anterior, então uma mudança em uma etapa afetava as seguintes:
+
+- cada integrante trabalhava com caminhos próprios (Google Drive no Colab, pastas locais, VS Code); o pipeline passou a receber a pasta dos dados e o caminho da saída como configuração (decisão 37);
+- o notebook de limpeza misturava tratamento, exploração e gráficos; o pipeline reaproveita só o tratamento, e a Frente 2 virou o módulo `scripts/frente2.py`. A comparação automática encontrou valores idênticos nas 60 colunas (decisões 38 e 41);
+- a base limpa mudou de versão durante o projeto, com a correção das cidades, a separação das datas inconsistentes e a junção das tabelas; a Frente 2 foi executada de novo e os números do diário foram atualizados;
+- a reorganização das pastas do repositório (de `frentes/` para `notebooks/`, `scripts/` e `documentos/`) quebrou as importações do pipeline, que tiveram de ser ajustadas.
+
+### 9.9. Tamanho da base e publicação do painel
+
+Com todas as colunas novas em precisão total, o CSV final chegaria a 74,5 MB, perto do limite de 100 MB do enunciado. As colunas criadas pela Frente 2 foram arredondadas para quatro casas decimais, e a base ficou com 61,4 MB (decisão 35). Depois da publicação, o painel no Streamlit Community Cloud continuou rodando uma versão antiga, sem a base, até o app ser reiniciado.
+
+
+## 10. Considerações finais
 
 O projeto reúne diferentes etapas do processo de Ciência de Dados, desde a exploração e preparação das informações até a integração das bases e apresentação dos resultados em um dashboard interativo.
 
